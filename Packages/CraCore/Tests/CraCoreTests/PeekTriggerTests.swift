@@ -60,4 +60,18 @@ struct PeekTriggerTests {
         #expect(!PeekTrigger.leavesPeek("cra://settings", shiftClick: false, newTab: true))
         #expect(!PeekTrigger.leavesPeek("javascript:alert(1)", shiftClick: false, newTab: true))
     }
+
+    @Test func forceClickThreshold() {
+        #expect(!PeekTrigger.forceClickOpensPeek(stage: 0))
+        #expect(!PeekTrigger.forceClickOpensPeek(stage: 1))
+        #expect(PeekTrigger.forceClickOpensPeek(stage: 2))
+    }
+
+    @Test func forceClickPeeksAnyLink() {
+        var s = AppSettings()
+        s.peekLinksToOtherSites = false
+        s.peekInEveryTab = false
+        #expect(PeekTrigger.opens(Self.same, from: Self.page, shiftClick: false, newTab: false,
+                                   fromPinned: false, settings: s, forceClick: true))
+    }
 }

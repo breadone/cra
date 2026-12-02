@@ -8,11 +8,15 @@ import Foundation
 /// window.open; a ⌘-click opened a background tab. A Shift-click peeked from any tab. Links clicked
 /// inside the Peek load in it.
 public enum PeekTrigger {
+    /// macOS reports a Force Click at pressure stage 2; stage 1 is only the first threshold.
+    public static func forceClickOpensPeek(stage: Int) -> Bool { stage >= 2 }
+
     /// `newTab`: the page asked for a new tab (target=_blank, window.open without features).
     /// `fromPinned`: a pinned tab or favorite.
     public static func opens(_ url: String, from page: String, shiftClick: Bool, newTab: Bool, fromPinned: Bool,
-                             settings: AppSettings) -> Bool {
+                             settings: AppSettings, forceClick: Bool = false) -> Bool {
         guard SiteKey.site(of: url) != nil else { return false }
+        if forceClick { return true }
         if shiftClick { return settings.peekOnShiftClick }
         // Another host, not another site: Arc peeks from pin.lvh.me to away.lvh.me (GitHub #139).
         return settings.peekLinksToOtherSites && (settings.peekInEveryTab || fromPinned)

@@ -29,6 +29,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var scrollMonitor: Any?
     private var childClickMonitor: Any?
     private var middleClickMonitor: Any?
+    private var forceClickMonitor: Any?
+    private var forcedPeekURL: (url: String, tabID: UUID, until: Date)?
     private enum SwipeAxis { case undecided, horizontal, vertical }
     private var swipeAxis = SwipeAxis.vertical
     /// A space or Library swipe is under the fingers: begun, its release not yet seen.
@@ -356,6 +358,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
         installSwipeMonitor()
         installChildClickMonitor()
+        installForceClickMonitor()
         installFloatingSidebar()
         observeStore()
         refresh()
@@ -2827,6 +2830,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     /// Arc's Peek (PeekTrigger): the link opens over the window and the tab stays put.
     func browserManagerOpensPeek(url: String, fromTab tabID: UUID, pageURL: String, shiftClick: Bool, newTab: Bool) -> Bool {
+        if var forced = forcedPeekURL, forced.url == url, forced.tabID == tabID {
+            if forced.until >= Date() {
+                forcedPeekURL = nil
+                app.openPeek(url: url, over: self, fromTab: tabID)
+                return true
+            }
+            forcedPeekURL = nil
+        }
         // Incognito windows peek too, on their off-the-record profile (Arc, #907).
         guard PeekTrigger.opens(url, from: pageURL, shiftClick: shiftClick, newTab: newTab,
                                                fromPinned: store.isPinned(tabID), settings: store.settings) else { return false }
@@ -7009,10 +7020,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         browsers.closeAll()
         for card in shell.paneCards { card.pageTopGrabber.removeFromSuperview() }
-        for monitor in [scrollMonitor, childClickMonitor, middleClickMonitor].compactMap({ $0 }) { NSEvent.removeMonitor(monitor) }
+        for monitor in [scrollMonitor, childClickMonitor, middleClickMonitor, forceClickMonitor].compactMap({ $0 }) { NSEvent.removeMonitor(monitor) }
         scrollMonitor = nil
         childClickMonitor = nil
         middleClickMonitor = nil
+        forceClickMonitor = nil
         floatingSidebar?.hide(animated: false)
         floatingSidebar = nil
         for child in window?.childWindows ?? [] {
